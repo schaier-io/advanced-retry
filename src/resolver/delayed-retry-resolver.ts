@@ -8,12 +8,16 @@ import {
 async function sleep(ms: number, abortSignal?: AbortSignal) {
   return new Promise(resolve => {
     if (ms < 0) ms = 0;
-    const timeout = setTimeout(() => resolve(undefined), ms);
+    const onAbort = () => {
+      clearTimeout(timeout);
+      resolve(undefined);
+    };
+    const timeout = setTimeout(() => {
+      abortSignal?.removeEventListener('abort', onAbort);
+      resolve(undefined);
+    }, ms);
     if (abortSignal) {
-      abortSignal.addEventListener('abort', () => {
-        clearTimeout(timeout);
-        resolve(undefined);
-      });
+      abortSignal.addEventListener('abort', onAbort, { once: true });
     }
   });
 }
