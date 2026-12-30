@@ -1,6 +1,23 @@
+import { getEventListeners } from 'node:events';
 import { advancedRetry, delayErrorResolver } from '../../src';
 
 describe('delayedRetryErrorResolver', () => {
+  it('should remove the abort listener once the delay has elapsed', async () => {
+    const abortController = new AbortController();
+    const resolver = delayErrorResolver({
+      configuration: { maxRetries: 1, initialDelayMs: 1 },
+    });
+
+    await resolver({
+      error: new Error('test'),
+      attempt: 0,
+      retryContext: { data: undefined },
+      abortSignal: abortController.signal,
+    });
+
+    expect(getEventListeners(abortController.signal, 'abort')).toHaveLength(0);
+  });
+
   // Basic retry behavior
   describe('basic retry behavior', () => {
     it('should retry operation when error resolver returns retry resolution', async () => {

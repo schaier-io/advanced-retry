@@ -7,7 +7,12 @@ export function errorToString(error: unknown): string {
     return error;
   }
   if (typeof error === 'object' && error !== null) {
-    return JSON.stringify(error);
+    try {
+      return JSON.stringify(error);
+    } catch {
+      // Circular or non-serializable values (e.g. BigInt) must not break filtering
+      return String(error);
+    }
   }
   return String(error);
 }

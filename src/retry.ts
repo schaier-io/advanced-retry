@@ -193,22 +193,37 @@ export function abortSignalAny(abortSignals: (AbortSignal | undefined)[]): {
   abortController: AbortController;
   signal: AbortSignal;
   abortListeners: ((e: Event) => void)[];
+  removeAbortListeners: () => void;
 } {
   const abortController = new AbortController();
   const abortListeners: ((e: Event) => void)[] = [];
+  const registeredListeners: {
+    signal: AbortSignal;
+    listener: (e: Event) => void;
+  }[] = [];
   abortSignals.forEach(s => {
     if (s != undefined) {
       const abortListener = () => {
         abortController.abort();
       };
       abortListeners.push(abortListener);
+      registeredListeners.push({ signal: s, listener: abortListener });
       s.addEventListener('abort', abortListener);
       if (s.aborted) {
         abortController.abort();
       }
     }
   });
-  return { abortController, signal: abortController.signal, abortListeners };
+  return {
+    abortController,
+    signal: abortController.signal,
+    abortListeners,
+    removeAbortListeners: () => {
+      registeredListeners.forEach(({ signal, listener }) => {
+        signal.removeEventListener('abort', listener);
+      });
+    },
+  };
 }
 
 /**
@@ -232,7 +247,7 @@ export async function advancedRetry<T, X>({
   let timeoutAbortListener: ((e: Event) => void) | undefined;
   let timeoutId: NodeJS.Timeout | undefined;
 
-  const { signal, abortListeners } = abortSignalAny([
+  const { signal, removeAbortListeners } = abortSignalAny([
     timeoutController.signal,
     externalAbortSignal,
   ]);
@@ -241,15 +256,11 @@ export async function advancedRetry<T, X>({
   const cleanup = () => {
     if (timeoutAbortListener) {
       signal.removeEventListener('abort', timeoutAbortListener);
-      timeoutController.signal.removeEventListener(
-        'abort',
-        timeoutAbortListener
-      );
     }
     if (timeoutId) {
       clearTimeout(timeoutId);
     }
-    abortListeners.forEach(l => signal.removeEventListener('abort', l));
+    removeAbortListeners();
     // Ensure timeout controller is aborted
     if (!timeoutController.signal.aborted) {
       timeoutController.abort();

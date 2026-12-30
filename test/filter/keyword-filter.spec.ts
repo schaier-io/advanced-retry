@@ -25,6 +25,21 @@ describe('Keyword Filter', () => {
       expect(errorToString(null)).toBe('null');
       expect(errorToString(undefined)).toBe('undefined');
     });
+
+    it('should not throw on circular or non-serializable objects', () => {
+      const circular: { message: string; self?: unknown } = {
+        message: 'test error',
+      };
+      circular.self = circular;
+      expect(errorToString(circular)).toBe('[object Object]');
+      expect(errorToString({ code: BigInt(1) })).toBe('[object Object]');
+      expect(
+        keywordErrorFilterAny(['test']).canHandleError(circular, 0, {})
+      ).toBe(false);
+      expect(
+        keywordErrorFilterAny(['object']).canHandleError(circular, 0, {})
+      ).toBe(true);
+    });
   });
 
   describe('keywordFilterAny', () => {

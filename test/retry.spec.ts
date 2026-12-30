@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import {
   abortSignalAny,
   customErrorResolver,
@@ -513,6 +514,21 @@ describe('executeWithRetry', () => {
 
       expect(operationCount).toBe(1);
       expect(abortCount).toBe(0); // Listeners should have been cleaned up
+    });
+
+    it('should remove abort listeners from the caller provided signal after completion', async () => {
+      const abortController = new AbortController();
+
+      for (let i = 0; i < 15; i++) {
+        await advancedRetry({
+          operation: () => Promise.resolve(i),
+          abortSignal: abortController.signal,
+        });
+      }
+
+      expect(getEventListeners(abortController.signal, 'abort')).toHaveLength(
+        0
+      );
     });
   });
 
